@@ -1,0 +1,914 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Artist Grid Reference Tool</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 10px;
+            color: #333;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 15px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.1);
+            overflow: hidden;
+            min-height: calc(100vh - 20px);
+        }
+
+        .header {
+            background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+            color: white;
+            padding: 20px;
+            text-align: center;
+        }
+
+        .header h1 {
+            font-size: 1.8rem;
+            margin-bottom: 10px;
+        }
+
+        .header p {
+            opacity: 0.9;
+            font-size: 0.95rem;
+        }
+
+        .main-content {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 20px;
+            padding: 20px;
+        }
+
+        @media (min-width: 768px) {
+            .main-content {
+                grid-template-columns: 300px 1fr;
+            }
+        }
+
+        .controls-panel {
+            background: #f8f9fa;
+            border-radius: 12px;
+            padding: 20px;
+            height: fit-content;
+        }
+
+        .canvas-container {
+            position: relative;
+            background: #f0f0f0;
+            border-radius: 12px;
+            overflow: hidden;
+            min-height: 400px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .upload-area {
+            border: 3px dashed #ccc;
+            border-radius: 12px;
+            padding: 40px 20px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            background: white;
+        }
+
+        .upload-area:hover {
+            border-color: #4facfe;
+            background: #f8f9fa;
+        }
+
+        .upload-area.dragover {
+            border-color: #4facfe;
+            background: #e3f2fd;
+        }
+
+        .upload-icon {
+            font-size: 3rem;
+            margin-bottom: 15px;
+            color: #666;
+        }
+
+        #imageCanvas {
+            max-width: 100%;
+            max-height: 70vh;
+            border-radius: 8px;
+            cursor: grab;
+            touch-action: none;
+        }
+
+        #imageCanvas:active {
+            cursor: grabbing;
+        }
+
+        .control-group {
+            margin-bottom: 20px;
+        }
+
+        .control-group label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 600;
+            color: #555;
+        }
+
+        .control-group select,
+        .control-group input {
+            width: 100%;
+            padding: 10px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            font-size: 14px;
+            transition: border-color 0.3s ease;
+        }
+
+        .control-group select:focus,
+        .control-group input:focus {
+            outline: none;
+            border-color: #4facfe;
+        }
+
+        .color-input {
+            height: 45px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+        }
+
+        .range-input {
+            appearance: none;
+            height: 8px;
+            border-radius: 4px;
+            background: #ddd;
+            outline: none;
+        }
+
+        .range-input::-webkit-slider-thumb {
+            appearance: none;
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: #4facfe;
+            cursor: pointer;
+        }
+
+        .range-input::-moz-range-thumb {
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: #4facfe;
+            cursor: pointer;
+            border: none;
+        }
+
+        .button-group {
+            display: grid;
+            gap: 10px;
+            margin-top: 20px;
+        }
+
+        .btn {
+            padding: 12px 20px;
+            border: none;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            text-align: center;
+            text-decoration: none;
+            display: inline-block;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+            color: white;
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 20px rgba(79, 172, 254, 0.3);
+        }
+
+        .btn-secondary {
+            background: #6c757d;
+            color: white;
+        }
+
+        .btn-secondary:hover {
+            background: #5a6268;
+            transform: translateY(-2px);
+        }
+
+        .btn-success {
+            background: #28a745;
+            color: white;
+        }
+
+        .btn-success:hover {
+            background: #218838;
+            transform: translateY(-2px);
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        .zoom-controls {
+            position: absolute;
+            bottom: 15px;
+            right: 15px;
+            display: flex;
+            gap: 5px;
+            background: rgba(0,0,0,0.7);
+            border-radius: 8px;
+            padding: 5px;
+        }
+
+        .zoom-btn {
+            background: rgba(255,255,255,0.2);
+            border: none;
+            color: white;
+            width: 35px;
+            height: 35px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 16px;
+            transition: background 0.3s ease;
+        }
+
+        .zoom-btn:hover {
+            background: rgba(255,255,255,0.3);
+        }
+
+        .range-value {
+            display: inline-block;
+            margin-left: 10px;
+            font-weight: 600;
+            color: #4facfe;
+        }
+
+        @media (max-width: 767px) {
+            .header h1 {
+                font-size: 1.5rem;
+            }
+            
+            .header p {
+                font-size: 0.85rem;
+            }
+            
+            .main-content {
+                padding: 15px;
+                gap: 15px;
+            }
+            
+            .controls-panel {
+                padding: 15px;
+            }
+            
+            .upload-area {
+                padding: 30px 15px;
+            }
+            
+            .upload-icon {
+                font-size: 2.5rem;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🎨 Artist Grid Reference Tool</h1>
+            <p>Upload your photo and add customizable grids for accurate sketching references</p>
+        </div>
+
+        <div class="main-content">
+            <div class="controls-panel">
+                <div class="control-group">
+                    <label>📁 Upload Image</label>
+                    <input type="file" id="imageInput" accept="image/*" class="hidden">
+                    <div class="upload-area" id="uploadArea">
+                        <div class="upload-icon">📷</div>
+                        <div><strong>Click or drag & drop</strong></div>
+                        <div>JPG, PNG, or WebP</div>
+                    </div>
+                </div>
+
+                <div id="gridControls" class="hidden">
+                    <div class="control-group">
+                        <label>Grid Type</label>
+                        <select id="gridType">
+                            <option value="square">Square Grid</option>
+                            <option value="rectangular">Rectangular Grid</option>
+                            <option value="rule-of-thirds">Rule of Thirds</option>
+                            <option value="diagonal">Diagonal Lines</option>
+                            <option value="circular">Circular Grid</option>
+                            <option value="isometric">Isometric Grid</option>
+                        </select>
+                    </div>
+
+                    <div class="control-group">
+                        <label>Grid Scale</label>
+                        <input type="range" id="gridScale" min="10" max="200" value="50" class="range-input">
+                        <span class="range-value" id="scaleValue">50px</span>
+                    </div>
+
+                    <div class="control-group">
+                        <label>Line Color</label>
+                        <input type="color" id="lineColor" value="#ff0000" class="color-input">
+                    </div>
+
+                    <div class="control-group">
+                        <label>Line Thickness</label>
+                        <input type="range" id="lineThickness" min="1" max="10" value="2" class="range-input">
+                        <span class="range-value" id="thicknessValue">2px</span>
+                    </div>
+
+                    <div class="control-group">
+                        <label>Opacity</label>
+                        <input type="range" id="gridOpacity" min="0.1" max="1" step="0.1" value="0.8" class="range-input">
+                        <span class="range-value" id="opacityValue">0.8</span>
+                    </div>
+
+                    <div class="button-group">
+                        <button class="btn btn-primary" id="downloadGridded">📥 Download Gridded Photo</button>
+                        <button class="btn btn-success" id="downloadGrid">📥 Download Grid Only</button>
+                        <button class="btn btn-secondary" id="resetGrid">🔄 Reset Grid</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="canvas-container" id="canvasContainer">
+                <canvas id="imageCanvas"></canvas>
+                <div class="zoom-controls hidden" id="zoomControls">
+                    <button class="zoom-btn" id="zoomIn">+</button>
+                    <button class="zoom-btn" id="zoomOut">-</button>
+                    <button class="zoom-btn" id="zoomReset">⌂</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        class ArtistGridTool {
+            constructor() {
+                this.canvas = document.getElementById('imageCanvas');
+                this.ctx = this.canvas.getContext('2d');
+                this.uploadedImage = null;
+                this.scale = 1;
+                this.panX = 0;
+                this.panY = 0;
+                this.isDragging = false;
+                this.lastX = 0;
+                this.lastY = 0;
+                this.originalImageWidth = 0;
+                this.originalImageHeight = 0;
+                
+                this.initializeEventListeners();
+            }
+
+            initializeEventListeners() {
+                // File upload
+                const imageInput = document.getElementById('imageInput');
+                const uploadArea = document.getElementById('uploadArea');
+
+                uploadArea.addEventListener('click', () => imageInput.click());
+                imageInput.addEventListener('change', (e) => this.handleFileSelect(e.target.files[0]));
+
+                // Drag and drop
+                uploadArea.addEventListener('dragover', (e) => {
+                    e.preventDefault();
+                    uploadArea.classList.add('dragover');
+                });
+
+                uploadArea.addEventListener('dragleave', () => {
+                    uploadArea.classList.remove('dragover');
+                });
+
+                uploadArea.addEventListener('drop', (e) => {
+                    e.preventDefault();
+                    uploadArea.classList.remove('dragover');
+                    this.handleFileSelect(e.dataTransfer.files[0]);
+                });
+
+                // Grid controls
+                document.getElementById('gridType').addEventListener('change', () => this.redraw());
+                document.getElementById('gridScale').addEventListener('input', (e) => {
+                    document.getElementById('scaleValue').textContent = e.target.value + 'px';
+                    this.redraw();
+                });
+                document.getElementById('lineColor').addEventListener('change', () => this.redraw());
+                document.getElementById('lineThickness').addEventListener('input', (e) => {
+                    document.getElementById('thicknessValue').textContent = e.target.value + 'px';
+                    this.redraw();
+                });
+                document.getElementById('gridOpacity').addEventListener('input', (e) => {
+                    document.getElementById('opacityValue').textContent = e.target.value;
+                    this.redraw();
+                });
+
+                // Download buttons
+                document.getElementById('downloadGridded').addEventListener('click', () => this.downloadGriddedImage());
+                document.getElementById('downloadGrid').addEventListener('click', () => this.downloadGridOnly());
+                document.getElementById('resetGrid').addEventListener('click', () => this.resetView());
+
+                // Canvas interactions
+                this.setupCanvasInteractions();
+            }
+
+            setupCanvasInteractions() {
+                // Mouse events
+                this.canvas.addEventListener('mousedown', (e) => this.startPan(e));
+                this.canvas.addEventListener('mousemove', (e) => this.pan(e));
+                this.canvas.addEventListener('mouseup', () => this.endPan());
+                this.canvas.addEventListener('wheel', (e) => this.zoom(e));
+
+                // Touch events
+                this.canvas.addEventListener('touchstart', (e) => this.handleTouchStart(e));
+                this.canvas.addEventListener('touchmove', (e) => this.handleTouchMove(e));
+                this.canvas.addEventListener('touchend', () => this.endPan());
+
+                // Zoom controls
+                document.getElementById('zoomIn').addEventListener('click', () => this.zoomIn());
+                document.getElementById('zoomOut').addEventListener('click', () => this.zoomOut());
+                document.getElementById('zoomReset').addEventListener('click', () => this.resetView());
+            }
+
+            handleFileSelect(file) {
+                if (!file || !file.type.match('image.*')) {
+                    alert('Please select a valid image file (JPG, PNG, or WebP)');
+                    return;
+                }
+
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    const img = new Image();
+                    img.onload = () => {
+                        this.uploadedImage = img;
+                        this.originalImageWidth = img.width;
+                        this.originalImageHeight = img.height;
+                        this.setupCanvas();
+                        this.showGridControls();
+                        this.redraw();
+                    };
+                    img.src = e.target.result;
+                };
+                reader.readAsDataURL(file);
+            }
+
+            setupCanvas() {
+                const container = document.getElementById('canvasContainer');
+                const maxWidth = container.clientWidth - 40;
+                const maxHeight = window.innerHeight * 0.7;
+                
+                const aspectRatio = this.uploadedImage.width / this.uploadedImage.height;
+                
+                let canvasWidth = maxWidth;
+                let canvasHeight = maxWidth / aspectRatio;
+                
+                if (canvasHeight > maxHeight) {
+                    canvasHeight = maxHeight;
+                    canvasWidth = maxHeight * aspectRatio;
+                }
+                
+                this.canvas.width = canvasWidth;
+                this.canvas.height = canvasHeight;
+                this.canvas.style.display = 'block';
+                
+                this.resetView();
+            }
+
+            showGridControls() {
+                document.getElementById('gridControls').classList.remove('hidden');
+                document.getElementById('zoomControls').classList.remove('hidden');
+                document.getElementById('uploadArea').style.display = 'none';
+            }
+
+            redraw() {
+                if (!this.uploadedImage) return;
+
+                this.ctx.save();
+                this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+                
+                // Apply transformations
+                this.ctx.scale(this.scale, this.scale);
+                this.ctx.translate(this.panX, this.panY);
+                
+                // Draw image
+                this.ctx.drawImage(this.uploadedImage, 0, 0, this.canvas.width / this.scale, this.canvas.height / this.scale);
+                
+                // Draw grid
+                this.drawGrid();
+                
+                this.ctx.restore();
+            }
+
+            drawGrid() {
+                const gridType = document.getElementById('gridType').value;
+                const gridScale = parseInt(document.getElementById('gridScale').value);
+                const lineColor = document.getElementById('lineColor').value;
+                const lineThickness = parseInt(document.getElementById('lineThickness').value);
+                const opacity = parseFloat(document.getElementById('gridOpacity').value);
+                
+                this.ctx.strokeStyle = lineColor;
+                this.ctx.lineWidth = lineThickness / this.scale;
+                this.ctx.globalAlpha = opacity;
+                
+                const width = this.canvas.width / this.scale;
+                const height = this.canvas.height / this.scale;
+                
+                this.ctx.beginPath();
+                
+                switch (gridType) {
+                    case 'square':
+                        this.drawSquareGrid(width, height, gridScale);
+                        break;
+                    case 'rectangular':
+                        this.drawRectangularGrid(width, height, gridScale);
+                        break;
+                    case 'rule-of-thirds':
+                        this.drawRuleOfThirds(width, height);
+                        break;
+                    case 'diagonal':
+                        this.drawDiagonalLines(width, height);
+                        break;
+                    case 'circular':
+                        this.drawCircularGrid(width, height, gridScale);
+                        break;
+                    case 'isometric':
+                        this.drawIsometricGrid(width, height, gridScale);
+                        break;
+                }
+                
+                this.ctx.stroke();
+                this.ctx.globalAlpha = 1;
+            }
+
+            drawSquareGrid(width, height, gridScale) {
+                // Vertical lines
+                for (let x = gridScale; x < width; x += gridScale) {
+                    this.ctx.moveTo(x, 0);
+                    this.ctx.lineTo(x, height);
+                }
+                // Horizontal lines
+                for (let y = gridScale; y < height; y += gridScale) {
+                    this.ctx.moveTo(0, y);
+                    this.ctx.lineTo(width, y);
+                }
+            }
+
+            drawRectangularGrid(width, height, gridScale) {
+                const rectWidth = gridScale;
+                const rectHeight = gridScale * 0.6;
+                
+                // Vertical lines
+                for (let x = rectWidth; x < width; x += rectWidth) {
+                    this.ctx.moveTo(x, 0);
+                    this.ctx.lineTo(x, height);
+                }
+                // Horizontal lines
+                for (let y = rectHeight; y < height; y += rectHeight) {
+                    this.ctx.moveTo(0, y);
+                    this.ctx.lineTo(width, y);
+                }
+            }
+
+            drawRuleOfThirds(width, height) {
+                // Vertical lines
+                this.ctx.moveTo(width / 3, 0);
+                this.ctx.lineTo(width / 3, height);
+                this.ctx.moveTo((width * 2) / 3, 0);
+                this.ctx.lineTo((width * 2) / 3, height);
+                
+                // Horizontal lines
+                this.ctx.moveTo(0, height / 3);
+                this.ctx.lineTo(width, height / 3);
+                this.ctx.moveTo(0, (height * 2) / 3);
+                this.ctx.lineTo(width, (height * 2) / 3);
+            }
+
+            drawDiagonalLines(width, height) {
+                // Main diagonals
+                this.ctx.moveTo(0, 0);
+                this.ctx.lineTo(width, height);
+                this.ctx.moveTo(width, 0);
+                this.ctx.lineTo(0, height);
+                
+                // Center lines
+                this.ctx.moveTo(width / 2, 0);
+                this.ctx.lineTo(width / 2, height);
+                this.ctx.moveTo(0, height / 2);
+                this.ctx.lineTo(width, height / 2);
+            }
+
+            drawCircularGrid(width, height, gridScale) {
+                const centerX = width / 2;
+                const centerY = height / 2;
+                const maxRadius = Math.max(centerX, centerY);
+                
+                for (let r = gridScale; r <= maxRadius; r += gridScale) {
+                    this.ctx.moveTo(centerX + r, centerY);
+                    this.ctx.arc(centerX, centerY, r, 0, 2 * Math.PI);
+                }
+            }
+
+            drawIsometricGrid(width, height, gridScale) {
+                const angle1 = Math.PI / 6; // 30 degrees
+                const angle2 = -Math.PI / 6; // -30 degrees
+                
+                // Vertical lines
+                for (let x = 0; x <= width; x += gridScale) {
+                    this.ctx.moveTo(x, 0);
+                    this.ctx.lineTo(x, height);
+                }
+                
+                // Diagonal lines (60 degrees)
+                for (let i = -height; i <= width + height; i += gridScale) {
+                    this.ctx.moveTo(i, 0);
+                    this.ctx.lineTo(i + height / Math.tan(Math.PI / 3), height);
+                }
+                
+                // Diagonal lines (-60 degrees)
+                for (let i = 0; i <= width + height; i += gridScale) {
+                    this.ctx.moveTo(i, 0);
+                    this.ctx.lineTo(i - height / Math.tan(Math.PI / 3), height);
+                }
+            }
+
+            // Pan and zoom functionality
+            startPan(e) {
+                this.isDragging = true;
+                this.lastX = e.clientX || e.touches[0].clientX;
+                this.lastY = e.clientY || e.touches[0].clientY;
+            }
+
+            pan(e) {
+                if (!this.isDragging) return;
+                
+                const x = e.clientX || e.touches[0].clientX;
+                const y = e.clientY || e.touches[0].clientY;
+                
+                const deltaX = (x - this.lastX) / this.scale;
+                const deltaY = (y - this.lastY) / this.scale;
+                
+                this.panX += deltaX;
+                this.panY += deltaY;
+                
+                this.lastX = x;
+                this.lastY = y;
+                
+                this.redraw();
+            }
+
+            endPan() {
+                this.isDragging = false;
+            }
+
+            zoom(e) {
+                e.preventDefault();
+                
+                const rect = this.canvas.getBoundingClientRect();
+                const x = e.clientX - rect.left;
+                const y = e.clientY - rect.top;
+                
+                const factor = e.deltaY > 0 ? 0.9 : 1.1;
+                
+                // Calculate zoom point
+                const beforeZoomX = (x / this.scale - this.panX);
+                const beforeZoomY = (y / this.scale - this.panY);
+                
+                this.scale = Math.max(0.1, Math.min(5, this.scale * factor));
+                
+                // Adjust pan to keep zoom point steady
+                this.panX = x / this.scale - beforeZoomX;
+                this.panY = y / this.scale - beforeZoomY;
+                
+                this.redraw();
+            }
+
+            zoomIn() {
+                this.scale = Math.min(5, this.scale * 1.2);
+                this.redraw();
+            }
+
+            zoomOut() {
+                this.scale = Math.max(0.1, this.scale * 0.8);
+                this.redraw();
+            }
+
+            resetView() {
+                this.scale = 1;
+                this.panX = 0;
+                this.panY = 0;
+                this.redraw();
+            }
+
+            handleTouchStart(e) {
+                e.preventDefault();
+                if (e.touches.length === 1) {
+                    this.startPan(e.touches[0]);
+                }
+            }
+
+            handleTouchMove(e) {
+                e.preventDefault();
+                if (e.touches.length === 1) {
+                    this.pan(e.touches[0]);
+                }
+            }
+
+            downloadGriddedImage() {
+                if (!this.uploadedImage) return;
+                
+                const downloadCanvas = document.createElement('canvas');
+                const downloadCtx = downloadCanvas.getContext('2d');
+                
+                downloadCanvas.width = this.originalImageWidth;
+                downloadCanvas.height = this.originalImageHeight;
+                
+                // Draw original image
+                downloadCtx.drawImage(this.uploadedImage, 0, 0);
+                
+                // Draw grid at original resolution
+                this.drawGridOnCanvas(downloadCtx, this.originalImageWidth, this.originalImageHeight);
+                
+                // Download
+                const link = document.createElement('a');
+                link.download = `gridded-image-${Date.now()}.png`;
+                link.href = downloadCanvas.toDataURL('image/png');
+                link.click();
+            }
+
+            downloadGridOnly() {
+                if (!this.uploadedImage) return;
+                
+                const downloadCanvas = document.createElement('canvas');
+                const downloadCtx = downloadCanvas.getContext('2d');
+                
+                downloadCanvas.width = this.originalImageWidth;
+                downloadCanvas.height = this.originalImageHeight;
+                
+                // Draw only grid (transparent background)
+                this.drawGridOnCanvas(downloadCtx, this.originalImageWidth, this.originalImageHeight);
+                
+                // Download
+                const link = document.createElement('a');
+                link.download = `grid-only-${Date.now()}.png`;
+                link.href = downloadCanvas.toDataURL('image/png');
+                link.click();
+            }
+
+            drawGridOnCanvas(ctx, width, height) {
+                const gridType = document.getElementById('gridType').value;
+                const gridScale = parseInt(document.getElementById('gridScale').value);
+                const lineColor = document.getElementById('lineColor').value;
+                const lineThickness = parseInt(document.getElementById('lineThickness').value);
+                const opacity = parseFloat(document.getElementById('gridOpacity').value);
+                
+                // Scale grid size to original image resolution
+                const scaleRatio = width / this.canvas.width;
+                const scaledGridSize = gridScale * scaleRatio;
+                const scaledLineThickness = lineThickness * scaleRatio;
+                
+                ctx.strokeStyle = lineColor;
+                ctx.lineWidth = scaledLineThickness;
+                ctx.globalAlpha = opacity;
+                
+                ctx.beginPath();
+                
+                switch (gridType) {
+                    case 'square':
+                        this.drawSquareGridOnCanvas(ctx, width, height, scaledGridSize);
+                        break;
+                    case 'rectangular':
+                        this.drawRectangularGridOnCanvas(ctx, width, height, scaledGridSize);
+                        break;
+                    case 'rule-of-thirds':
+                        this.drawRuleOfThirdsOnCanvas(ctx, width, height);
+                        break;
+                    case 'diagonal':
+                        this.drawDiagonalLinesOnCanvas(ctx, width, height);
+                        break;
+                    case 'circular':
+                        this.drawCircularGridOnCanvas(ctx, width, height, scaledGridSize);
+                        break;
+                    case 'isometric':
+                        this.drawIsometricGridOnCanvas(ctx, width, height, scaledGridSize);
+                        break;
+                }
+                
+                ctx.stroke();
+                ctx.globalAlpha = 1;
+            }
+
+            drawSquareGridOnCanvas(ctx, width, height, gridScale) {
+                // Vertical lines
+                for (let x = gridScale; x < width; x += gridScale) {
+                    ctx.moveTo(x, 0);
+                    ctx.lineTo(x, height);
+                }
+                // Horizontal lines
+                for (let y = gridScale; y < height; y += gridScale) {
+                    ctx.moveTo(0, y);
+                    ctx.lineTo(width, y);
+                }
+            }
+
+            drawRectangularGridOnCanvas(ctx, width, height, gridScale) {
+                const rectWidth = gridScale;
+                const rectHeight = gridScale * 0.6;
+                
+                // Vertical lines
+                for (let x = rectWidth; x < width; x += rectWidth) {
+                    ctx.moveTo(x, 0);
+                    ctx.lineTo(x, height);
+                }
+                // Horizontal lines
+                for (let y = rectHeight; y < height; y += rectHeight) {
+                    ctx.moveTo(0, y);
+                    ctx.lineTo(width, y);
+                }
+            }
+
+            drawRuleOfThirdsOnCanvas(ctx, width, height) {
+                // Vertical lines
+                ctx.moveTo(width / 3, 0);
+                ctx.lineTo(width / 3, height);
+                ctx.moveTo((width * 2) / 3, 0);
+                ctx.lineTo((width * 2) / 3, height);
+                
+                // Horizontal lines
+                ctx.moveTo(0, height / 3);
+                ctx.lineTo(width, height / 3);
+                ctx.moveTo(0, (height * 2) / 3);
+                ctx.lineTo(width, (height * 2) / 3);
+            }
+
+            drawDiagonalLinesOnCanvas(ctx, width, height) {
+                // Main diagonals
+                ctx.moveTo(0, 0);
+                ctx.lineTo(width, height);
+                ctx.moveTo(width, 0);
+                ctx.lineTo(0, height);
+                
+                // Center lines
+                ctx.moveTo(width / 2, 0);
+                ctx.lineTo(width / 2, height);
+                ctx.moveTo(0, height / 2);
+                ctx.lineTo(width, height / 2);
+            }
+
+            drawCircularGridOnCanvas(ctx, width, height, gridScale) {
+                const centerX = width / 2;
+                const centerY = height / 2;
+                const maxRadius = Math.max(centerX, centerY);
+                
+                for (let r = gridScale; r <= maxRadius; r += gridScale) {
+                    ctx.moveTo(centerX + r, centerY);
+                    ctx.arc(centerX, centerY, r, 0, 2 * Math.PI);
+                }
+            }
+
+            drawIsometricGridOnCanvas(ctx, width, height, gridScale) {
+                // Vertical lines
+                for (let x = 0; x <= width; x += gridScale) {
+                    ctx.moveTo(x, 0);
+                    ctx.lineTo(x, height);
+                }
+                
+                // Diagonal lines (60 degrees)
+                for (let i = -height; i <= width + height; i += gridScale) {
+                    ctx.moveTo(i, 0);
+                    ctx.lineTo(i + height / Math.tan(Math.PI / 3), height);
+                }
+                
+                // Diagonal lines (-60 degrees)
+                for (let i = 0; i <= width + height; i += gridScale) {
+                    ctx.moveTo(i, 0);
+                    ctx.lineTo(i - height / Math.tan(Math.PI / 3), height);
+                }
+            }
+        }
+
+        // Initialize the application
+        document.addEventListener('DOMContentLoaded', () => {
+            new ArtistGridTool();
+        });
+    </script>
+</body>
+</html>
